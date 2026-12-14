@@ -411,7 +411,7 @@ dialog h3{font-size:12px;font-weight:600;color:var(--muted);margin-top:6px}
   "next": "一次面接 12/21 14:00–15:00 (仮)",
   "date": "2026-12-21",
   "time": "14:00",
-  "note": "書類選考通過. Sent dates 12/16–12/22; waiting for confirmation mail.",
+  "note": "書類選考通過. 1次 tentatively 12/21 14:00–15:00; final confirmation mail to follow.",
   "loc": "東京本社 (大手町)",
   "flow": "本選考は説明会参加が必須 → ES → 面接",
   "elig": "大学・大学院卒業予定者",
@@ -646,19 +646,23 @@ async function init(){
   } else {
     clearTimeout(timer); mode = "local";
     try { S = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e){ S = {}; }
-    // Merge the built-in data on every open: add companies not seen before, and fill only fields that are still empty here (never overwrite your own edits).
+    // Merge the built-in data on every open: add companies not seen before, fill empty fields, and update fields you have not edited yourself.
     try {
       const st = JSON.parse(document.getElementById("starter").textContent || "{}") || {};
       let seen = []; try { seen = JSON.parse(localStorage.getItem(KEY + "-seen") || "[]"); } catch(e){}
+      let base = {}; try { base = JSON.parse(localStorage.getItem(KEY + "-base") || "{}") || {}; } catch(e){}
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       Object.keys(st).forEach(id => {
         if (!S[id]) { if (seen.indexOf(id) < 0) S[id] = st[id]; return; }
-        const c = S[id], n = st[id];
+        const c = S[id], n = st[id], b = base[id] || {};
         Object.keys(n).forEach(f => {
           const v = c[f], e = v == null || v === "" || (Array.isArray(v) && !v.length);
-          if (f === "src") { c.src = Object.assign({}, n.src, c.src || {}); }
-          else if (e) c[f] = n[f];
+          if (f === "src") { c.src = Object.assign({}, c.src || {}, n.src); }
+          // take the new value if the field is empty, or if you haven't changed it since the last built-in version
+          else if (e || (f in b && same(v, b[f])) || (id === "sap" && !(id in base) && (f === "date" || f === "next" || f === "note") && v !== n[f] && /12-16|12\/16/.test(String(v)))) c[f] = n[f];
         });
       });
+      localStorage.setItem(KEY + "-base", JSON.stringify(st));
       localStorage.setItem(KEY + "-seen", JSON.stringify(Array.from(new Set(seen.concat(Object.keys(st))))));
       localStorage.setItem(KEY, JSON.stringify(S));
     } catch(e){}
